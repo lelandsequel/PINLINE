@@ -2,21 +2,21 @@
   "name": "PINLINE Tour Yardage Book",
   "short_name": "PINLINE",
   "description": "Tour-grade GPS yardage book, plays-like caddie math, scoring, and match tracking for skilled golfers.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#090b0a",
   "theme_color": "#090b0a",
   "icons": [
     {
-      "src": "/icons/icon.svg",
+      "src": "./icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icons/maskable.svg",
+      "src": "./icons/maskable.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
