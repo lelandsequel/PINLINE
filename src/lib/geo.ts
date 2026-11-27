@@ -226,3 +226,34 @@ export function formatYards(value: number): string {
 export function formatPreciseYards(value: number): string {
   return value.toFixed(1);
 }
+
+export interface NearestHoleMatch {
+  hole: Hole;
+  distanceYards: number;
+  nearTee: boolean;
+}
+
+/**
+ * Finds the closest hole to a live GPS coordinate by checking distance to each hole's
+ * tee, green center, and OSM centerline waypoints (if present).
+ */
+export function findNearestHole(position: LatLon, holes: Hole[]): NearestHoleMatch | null {
+  if (holes.length === 0) return null;
+  let best: NearestHoleMatch | null = null;
+
+  for (const hole of holes) {
+    const teeDist = haversineYards(position, hole.tee);
+    let minDist = Math.min(teeDist, haversineYards(position, hole.green.center));
+    if (hole.centerline && hole.centerline.length >= 2) {
+      for (const [cx, cy] of hole.centerline) {
+        const pt = localPointToLatLon({ x: cx, y: cy }, hole);
+        const d = haversineYards(position, pt);
+        if (d < minDist) minDist = d;
+      }
+    }
+    if (!best || minDist < best.distanceYards) {
+      best = { hole, distanceYards: minDist, nearTee: teeDist <= 45 };
+    }
+  }
+  return best;
+}

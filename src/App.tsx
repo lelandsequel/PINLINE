@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { BagPanel } from './components/BagPanel';
 import { CourseMapperModal } from './components/CourseMapperModal';
 import { GreenZoom } from './components/GreenZoom';
@@ -12,38 +12,15 @@ import { YardagePanel } from './components/YardagePanel';
 import { courseHolesWithOverrides, courses, getCourseById } from './data/courses';
 import { useGeolocation } from './hooks/useGeolocation';
 import { recommendClub } from './lib/bag';
-import { bearingDegrees, greenYardages, haversineYards, localPointToLatLon, pinLatLon, playingHoleGeometry, twoSegmentTargetMath } from './lib/geo';
+import { bearingDegrees, findNearestHole, formatYards, greenYardages, haversineYards, pinLatLon, twoSegmentTargetMath } from './lib/geo';
 import { calculatePlaysLike } from './lib/playsLike';
 import { summarizeRound } from './lib/scoring';
 import { usePinline } from './state/PinlineContext';
 import type { AppView, Hole, LatLon } from './types/golf';
 
 function defaultBallPosition(hole: Hole): LatLon {
-  if (hole.par === 3) return hole.tee;
-  const distanceFromGreen = hole.par === 5 ? 245 : 205;
-  if (hole.centerline && hole.centerline.length >= 2) {
-    // Walk backwards along the actual OSM hole centerline from the green
-    let remaining = distanceFromGreen;
-    for (let i = hole.centerline.length - 1; i > 0; i -= 1) {
-      const [bx, by] = hole.centerline[i];
-      const [ax, ay] = hole.centerline[i - 1];
-      const segLen = Math.hypot(bx - ax, by - ay);
-      if (segLen >= remaining && segLen > 0) {
-        const t = remaining / segLen;
-        return localPointToLatLon({ x: bx + (ax - bx) * t, y: by + (ay - by) * t }, hole);
-      }
-      remaining -= segLen;
-    }
-    return hole.tee;
-  }
-  const geometry = playingHoleGeometry(hole);
-  return localPointToLatLon(
-    {
-      x: geometry.greenX - Math.sin(geometry.approachAngleRad) * distanceFromGreen,
-      y: Math.max(0, geometry.greenY - Math.cos(geometry.approachAngleRad) * distanceFromGreen),
-    },
-    hole,
-  );
+  // Always start fresh holes cleanly on the tee box so yardage matches the tee shot immediately.
+  return hole.tee;
 }
 
 const views: { id: AppView; label: string }[] = [
@@ -87,6 +64,47 @@ export default function App() {
   const recommendation = recommendClub(playsLike.adjustedDistanceYards, state.bag, playsLike.aimOffsetYards);
   const summary = useMemo(() => summarizeRound(state.round.holes, holes), [state.round.holes, holes]);
   const customHoleNumbers = useMemo(() => new Set(state.customHoles.map((customHole) => customHole.number)), [state.customHoles]);
+
+  // Auto-detect nearest hole on the course when Live GPS locks in
+  const nearestGpsMatch = useMemo(() => {
+    if (!geo.position) return null;
+    const match = findNearestHole(geo.position, holes);
+    return match && match.distanceYards <= 160 ? match : null;
+  }, [geo.position, holes]);
+
+  const didAutoLockRef = useRef(false);
+  useEffect(() => {
+    if (state.simMode) {
+      didAutoLockRef.current = false;
+      return;
+    }
+    if (nearestGpsMatch && !didAutoLockRef.current) {
+      didAutoLockRef.current = true;
+      if (nearestGpsMatch.hole.number !== state.selectedHoleNumber) {
+        dispatch({ type: 'selectHole', holeNumber: nearestGpsMatch.hole.number });
+      }
+    }
+  }, [state.simMode, nearestGpsMatch, state.selectedHoleNumber, dispatch]);
+
+  const handleToggleLiveGps = () => {
+    if (state.simMode) {
+      didAutoLockRef.current = false;
+      dispatch({ type: 'setSimMode', enabled: false });
+    } else {
+      dispatch({ type: 'setSimMode', enabled: true });
+    }
+  };
+
+  const handleLocateHole = () => {
+    if (state.simMode) {
+      didAutoLockRef.current = false;
+      dispatch({ type: 'setSimMode', enabled: false });
+      return;
+    }
+    if (nearestGpsMatch) {
+      dispatch({ type: 'selectHole', holeNumber: nearestGpsMatch.hole.number });
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -142,6 +160,64 @@ export default function App() {
       <main className="main-content">
         {state.activeView === 'play' && (
           <>
+            <section className="live-hud-bar" aria-label="Quick GPS and yardage controls">
+              <div className="live-hud-nav">
+                <button
+                  type="button"
+                  className="hud-step-btn"
+                  aria-label="Previous hole"
+                  onClick={() => dispatch({ type: 'selectHole', holeNumber: hole.number === 1 ? 18 : hole.number - 1 })}
+                >
+                  ‹
+                </button>
+                <div className="hud-hole-badge">
+                  <strong>Hole {hole.number}</strong>
+                  <span>Par {hole.par} · {hole.lengthYards}y</span>
+                </div>
+                <button
+                  type="button"
+                  className="hud-step-btn"
+                  aria-label="Next hole"
+                  onClick={() => dispatch({ type: 'selectHole', holeNumber: hole.number === 18 ? 1 : hole.number + 1 })}
+                >
+                  ›
+                </button>
+              </div>
+
+              <div className="live-hud-yardages">
+                <div className="hud-pin-read">
+                  <span className="hud-lbl">{state.tournamentMode ? 'PIN' : 'PLAYS'}</span>
+                  <strong>{formatYards(state.tournamentMode ? yardages.pin : playsLike.adjustedDistanceYards)}</strong>
+                </div>
+                <div className="hud-fcb">
+                  <span>F {formatYards(yardages.front)}</span>
+                  <span>C {formatYards(yardages.center)}</span>
+                  <span>B {formatYards(yardages.back)}</span>
+                </div>
+              </div>
+
+              <div className="live-hud-gps">
+                <button
+                  type="button"
+                  className={`hud-gps-btn ${!state.simMode ? 'live' : ''}`}
+                  data-testid="hud-live-gps-btn"
+                  onClick={handleToggleLiveGps}
+                >
+                  {!state.simMode ? (usingLiveGps ? '● GPS Live' : '● Locating…') : 'Use Live GPS'}
+                </button>
+                {!state.simMode && nearestGpsMatch && nearestGpsMatch.hole.number !== hole.number && (
+                  <button
+                    type="button"
+                    className="hud-jump-btn"
+                    data-testid="hud-auto-hole-btn"
+                    onClick={handleLocateHole}
+                  >
+                    Jump → Hole {nearestGpsMatch.hole.number}
+                  </button>
+                )}
+              </div>
+            </section>
+
             <div className="play-grid">
               <HoleMap
                 courseName={course.name}

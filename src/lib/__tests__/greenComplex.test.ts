@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { paiuteWolf } from '../../data/paiuteWolf';
+import { findNearestHole } from '../geo';
 import {
   analyzePuttLine,
   computeBreakArrows,
@@ -95,5 +96,18 @@ describe('Paiute Wolf OSM + USGS 3DEP 1m LiDAR green complexes', () => {
     expect(downhill.distanceFt).toBe(30);
     expect(downhill.elevationDeltaIn).toBe(-7);
     expect(downhill.breakDirection).toBe('Right-to-Left');
+  });
+
+  it('auto-detects the nearest Paiute Wolf hole from a live GPS coordinate', () => {
+    const hole10 = paiuteWolf.holes.find((h) => h.number === 10)!;
+    const match10 = findNearestHole(hole10.tee, paiuteWolf.holes);
+    expect(match10?.hole.number).toBe(10);
+    expect(match10?.nearTee).toBe(true);
+    expect(match10?.distanceYards).toBeLessThan(2);
+
+    const hole15 = paiuteWolf.holes.find((h) => h.number === 15)!;
+    const match15 = findNearestHole(hole15.green.center, paiuteWolf.holes);
+    expect(match15?.hole.number).toBe(15);
+    expect(match15?.distanceYards).toBeLessThan(2);
   });
 });

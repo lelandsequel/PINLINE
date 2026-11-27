@@ -57,15 +57,15 @@ export function HoleMap({
 
     let maxAbsX = BASE_X_EXTENT;
     let maxYFeature = greenY + hole.green.depthYards / 2;
-    let minYFeature = -32;
+    let minYFeature = -22;
 
     if (hasOsmGeometry) {
       const scanPoly = (poly?: Polygon2D) => {
         if (!poly) return;
         for (const [px, py] of poly) {
-          if (Math.abs(px) + 18 > maxAbsX) maxAbsX = Math.min(130, Math.ceil(Math.abs(px) + 18));
+          if (Math.abs(px) + 16 > maxAbsX) maxAbsX = Math.min(126, Math.ceil(Math.abs(px) + 16));
           if (py > maxYFeature) maxYFeature = py;
-          if (py < minYFeature) minYFeature = Math.max(-44, py);
+          if (py < minYFeature) minYFeature = Math.max(-32, py);
         }
       };
       scanPoly(hole.centerline);
@@ -73,7 +73,7 @@ export function HoleMap({
     }
 
     const xExtent = maxAbsX;
-    const yMax = maxYFeature + 42;
+    const yMax = maxYFeature + 34;
     const yMin = minYFeature;
     const viewHeight = yMax - yMin;
     const viewWidth = xExtent * 2;
@@ -255,6 +255,9 @@ export function HoleMap({
           </button>
           <button type="button" className={placementMode === 'ball' ? 'active' : ''} onClick={() => setPlacementMode('ball')}>
             Ball
+          </button>
+          <button type="button" onClick={() => onBallChange(hole.tee)} title="Move ball to tee box">
+            Tee
           </button>
         </div>
       </div>
