@@ -9,7 +9,7 @@ import { ScorecardDrawer } from './components/ScorecardDrawer';
 import { ShotLogPanel } from './components/ShotLogPanel';
 import { TournamentModeToggle } from './components/TournamentModeToggle';
 import { YardagePanel } from './components/YardagePanel';
-import { redRockChampionship, holesWithCustomOverrides } from './data/redRockChampionship';
+import { courseHolesWithOverrides, courses, getCourseById } from './data/courses';
 import { useGeolocation } from './hooks/useGeolocation';
 import { recommendClub } from './lib/bag';
 import { bearingDegrees, greenYardages, haversineYards, localPointToLatLon, pinLatLon, playingHoleGeometry, twoSegmentTargetMath } from './lib/geo';
@@ -21,6 +21,21 @@ import type { AppView, Hole, LatLon } from './types/golf';
 function defaultBallPosition(hole: Hole): LatLon {
   if (hole.par === 3) return hole.tee;
   const distanceFromGreen = hole.par === 5 ? 245 : 205;
+  if (hole.centerline && hole.centerline.length >= 2) {
+    // Walk backwards along the actual OSM hole centerline from the green
+    let remaining = distanceFromGreen;
+    for (let i = hole.centerline.length - 1; i > 0; i -= 1) {
+      const [bx, by] = hole.centerline[i];
+      const [ax, ay] = hole.centerline[i - 1];
+      const segLen = Math.hypot(bx - ax, by - ay);
+      if (segLen >= remaining && segLen > 0) {
+        const t = remaining / segLen;
+        return localPointToLatLon({ x: bx + (ax - bx) * t, y: by + (ay - by) * t }, hole);
+      }
+      remaining -= segLen;
+    }
+    return hole.tee;
+  }
   const geometry = playingHoleGeometry(hole);
   return localPointToLatLon(
     {
@@ -43,7 +58,8 @@ export default function App() {
   const { state, dispatch } = usePinline();
   const geo = useGeolocation(!state.simMode || state.mapperOpen);
 
-  const holes = useMemo(() => holesWithCustomOverrides(state.customHoles), [state.customHoles]);
+  const course = useMemo(() => getCourseById(state.courseId), [state.courseId]);
+  const holes = useMemo(() => courseHolesWithOverrides(course, state.customHoles), [course, state.customHoles]);
   const hole = holes.find((candidate) => candidate.number === state.selectedHoleNumber) ?? holes[0];
   const pinSheet = state.pinSheets[hole.id] ?? null;
   const pin = useMemo(() => pinLatLon(hole, pinSheet), [hole, pinSheet]);
@@ -91,9 +107,23 @@ export default function App() {
       <section className="course-strip" aria-label="Course and hole selection">
         <div className="course-head">
           <div>
-            <h2 className="course-name">{redRockChampionship.name}</h2>
+            <div className="course-switcher" role="tablist" aria-label="Select golf course">
+              {courses.map((candidate) => (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={candidate.id === course.id}
+                  className={`course-pill ${candidate.id === course.id ? 'active' : ''}`}
+                  onClick={() => dispatch({ type: 'selectCourse', courseId: candidate.id })}
+                >
+                  {candidate.shortName ?? candidate.name}
+                </button>
+              ))}
+            </div>
+            <h2 className="course-name">{course.name}</h2>
             <p className="course-meta">
-              {redRockChampionship.location} · Par {redRockChampionship.par} · {redRockChampionship.rating}/{redRockChampionship.slope}
+              {course.location} · Par {course.par} · {course.rating}/{course.slope}
             </p>
           </div>
           <button type="button" className="map-course-button" onClick={() => dispatch({ type: 'setMapperOpen', open: true })}>
@@ -114,6 +144,7 @@ export default function App() {
           <>
             <div className="play-grid">
               <HoleMap
+                courseName={course.name}
                 hole={hole}
                 ball={ball}
                 target={state.targetPosition}
@@ -155,6 +186,7 @@ export default function App() {
           <GreenZoom
             hole={hole}
             pinSheet={pinSheet}
+            tournamentMode={state.tournamentMode}
             onSave={(pin) => dispatch({ type: 'setPinSheet', holeId: hole.id, pin })}
           />
         )}

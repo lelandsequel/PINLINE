@@ -156,6 +156,12 @@ export function clampPinSheet(
 export function pinLatLon(hole: Hole, sheet?: PinSheet | null): LatLon {
   if (!sheet) return hole.green.center;
   const clamped = clampPinSheet(sheet, hole);
+  if (hole.approachBearingDeg !== undefined) {
+    return localPointToLatLon(
+      { x: clamped.xFromCenterYards, y: clamped.yFromCenterYards },
+      { tee: hole.green.center, bearingDeg: hole.approachBearingDeg },
+    );
+  }
   const geometry = playingHoleGeometry(hole);
   const forwardX = Math.sin(geometry.approachAngleRad);
   const forwardY = Math.cos(geometry.approachAngleRad);

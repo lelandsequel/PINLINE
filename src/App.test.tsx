@@ -192,4 +192,20 @@ describe('PINLINE application', () => {
     expect(hydrated.customHoles[0].name).toBe('Mapped Test Hole');
     expect(window.localStorage.getItem(PINLINE_STORAGE_KEY)).toBeTruthy();
   });
+
+  it('defaults to Las Vegas Paiute Wolf, renders LiDAR green overlays, and hides slopes in USGA mode', () => {
+    renderApp();
+    expect(screen.getByText('Las Vegas Paiute — Wolf')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Green' }));
+    expect(screen.getByTestId('lidar-overlay')).toBeTruthy();
+    expect(screen.getByTestId('lidar-metrics')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('switch', { name: /usga tournament mode/i }));
+    expect(screen.queryByTestId('lidar-overlay')).not.toBeTruthy();
+    expect(screen.getByTestId('usga-green-notice')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Red Rock' }));
+    expect(screen.getByText('Red Rock Championship')).toBeTruthy();
+  });
 });

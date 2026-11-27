@@ -1,3 +1,4 @@
+import { DEFAULT_COURSE_ID, getCourseById } from '../data/courses';
 import { defaultBag } from '../data/defaultBag';
 import type {
   AppView,
@@ -15,6 +16,7 @@ import { blankHoleStats, normalizeHoleStats } from '../lib/scoring';
 
 export interface PinlineState {
   version: 1;
+  courseId: string;
   selectedHoleNumber: number;
   tournamentMode: boolean;
   simMode: boolean;
@@ -30,6 +32,7 @@ export interface PinlineState {
 }
 
 export type PinlineAction =
+  | { type: 'selectCourse'; courseId: string }
   | { type: 'selectHole'; holeNumber: number }
   | { type: 'setTournamentMode'; enabled: boolean }
   | { type: 'setSimMode'; enabled: boolean }
@@ -312,14 +315,20 @@ export function createInitialState(persisted?: Partial<PinlineState> | null): Pi
     },
   };
 
+  const course = getCourseById(typeof persisted?.courseId === 'string' ? persisted.courseId : DEFAULT_COURSE_ID);
+  const envInput =
+    persisted?.environment ??
+    (course.altitudeFt !== undefined ? { altitudeFt: course.altitudeFt } : undefined);
+
   return {
     version: 1,
+    courseId: course.id,
     selectedHoleNumber: normalizeHoleNumber(persisted?.selectedHoleNumber),
     tournamentMode: persisted?.tournamentMode === true,
     simMode: persisted?.simMode === undefined ? true : persisted.simMode === true,
     ballPosition: normalizeLatLon(persisted?.ballPosition),
     targetPosition: normalizeLatLon(persisted?.targetPosition),
-    environment: normalizeEnvironment(persisted?.environment),
+    environment: normalizeEnvironment(envInput),
     bag: normalizeBag(persisted?.bag),
     pinSheets: normalizePinSheets(persisted?.pinSheets),
     round,
@@ -345,6 +354,20 @@ function updateYouScoreFromMatch(round: RoundState, holeNumber: number, score: n
 
 export function pinlineReducer(state: PinlineState, action: PinlineAction): PinlineState {
   switch (action.type) {
+    case 'selectCourse': {
+      const course = getCourseById(action.courseId);
+      return {
+        ...state,
+        courseId: course.id,
+        selectedHoleNumber: 1,
+        ballPosition: null,
+        targetPosition: null,
+        environment:
+          course.altitudeFt !== undefined
+            ? { ...state.environment, altitudeFt: course.altitudeFt }
+            : state.environment,
+      };
+    }
     case 'selectHole':
       return {
         ...state,

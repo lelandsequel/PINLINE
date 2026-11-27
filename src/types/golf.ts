@@ -31,6 +31,30 @@ export interface Dogleg {
   offsetYards: number;
 }
 
+export type Polygon2D = [number, number][];
+
+export interface GreenComplex {
+  source: string;
+  /** Approach-aligned green outline in yards relative to green center (+x right, +y back). */
+  polygon: Polygon2D;
+  /** Greenside bunkers in approach-aligned green-local yards. */
+  surroundBunkers: Polygon2D[];
+  /** Greenside water hazards in approach-aligned green-local yards. */
+  surroundWaters: Polygon2D[];
+  cols: number;
+  rows: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  reliefFt: number;
+  avgSlopePct: number;
+  maxSlopePct: number;
+  dominantDrain: string;
+  /** Row-major relative elevation in feet (row 0 = maxY/back, row rows-1 = minY/front). */
+  elevationsFt: number[];
+}
+
 export interface Hole {
   id: string;
   number: number;
@@ -39,6 +63,7 @@ export interface Hole {
   handicapIndex: number;
   lengthYards: number;
   bearingDeg: number;
+  approachBearingDeg?: number;
   elevationChangeFt: number;
   fairwayWidthYards: number;
   tee: LatLon;
@@ -51,13 +76,21 @@ export interface Hole {
   };
   dogleg?: Dogleg;
   hazards: Hazard[];
+  centerline?: Polygon2D;
+  greenHolePolygon?: Polygon2D;
+  fairwayPolygons?: Polygon2D[];
+  bunkerPolygons?: Polygon2D[];
+  waterPolygons?: Polygon2D[];
+  greenComplex?: GreenComplex;
   caddieNote: string;
 }
 
 export interface Course {
   id: string;
   name: string;
+  shortName?: string;
   location: string;
+  altitudeFt?: number;
   par: number;
   rating: number;
   slope: number;
