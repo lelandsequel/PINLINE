@@ -50,7 +50,7 @@ export function HoleMap({
     const greenCenter = projectLatLonToLocal(hole.green.center, hole);
     const greenX = greenCenter.x;
     const greenY = greenCenter.y;
-    const yMax = greenY + hole.green.depthYards / 2 + 28;
+    const yMax = greenY + hole.green.depthYards / 2 + 36;
     const yMin = -32;
     const viewHeight = yMax - yMin;
     const sx = (x: number) => X_EXTENT + x;
@@ -308,19 +308,19 @@ export function HoleMap({
         </g>
 
         <g pointerEvents="none" fontFamily="IBM Plex Mono, monospace" fontWeight="700">
-          <text x="14" y="25" fill="#d4af37" fontSize="11">RED ROCK CHAMPIONSHIP</text>
-          <text x={X_EXTENT * 2 - 15} y="25" textAnchor="end" fill="#f4f5f2" fontSize="12">{hole.lengthYards}Y</text>
-          <g transform={`translate(${X_EXTENT * 2 - 24} 54)`}>
+          <text x="12" y="18" fill="#d4af37" fontSize="6.5" letterSpacing="0.4">RED ROCK CHAMPIONSHIP</text>
+          <text x={X_EXTENT * 2 - 12} y="18" textAnchor="end" fill="#f4f5f2" fontSize="8">{hole.lengthYards}Y</text>
+          <g transform={`translate(${X_EXTENT * 2 - 20} 44)`}>
             <g transform={`rotate(${-hole.bearingDeg})`}>
-              <path d="M0 13 L0 -11 M0 -11 L-5 -2 M0 -11 L5 -2" stroke="#f4f5f2" strokeWidth="1.8" fill="none" />
+              <path d="M0 9 L0 -8 M0 -8 L-3.8 -1.5 M0 -8 L3.8 -1.5" stroke="#f4f5f2" strokeWidth="1.5" fill="none" />
             </g>
-            <text y="28" textAnchor="middle" fill="#89948c" fontSize="9">N</text>
+            <text y="20" textAnchor="middle" fill="#89948c" fontSize="7">N</text>
           </g>
-          <g transform="translate(17 58)">
-            <line data-testid="scale-bar-line" x1="0" x2="50" y1="0" y2="0" stroke="#f4f5f2" strokeWidth="1.5" />
-            <line x1="0" x2="0" y1="-4" y2="4" stroke="#f4f5f2" strokeWidth="1.5" />
-            <line x1="50" x2="50" y1="-4" y2="4" stroke="#f4f5f2" strokeWidth="1.5" />
-            <text x="25" y="15" textAnchor="middle" fill="#89948c" fontSize="8">50Y</text>
+          <g transform="translate(14 48)">
+            <line data-testid="scale-bar-line" x1="0" x2="50" y1="0" y2="0" stroke="#f4f5f2" strokeWidth="1.4" />
+            <line x1="0" x2="0" y1="-3.5" y2="3.5" stroke="#f4f5f2" strokeWidth="1.4" />
+            <line x1="50" x2="50" y1="-3.5" y2="3.5" stroke="#f4f5f2" strokeWidth="1.4" />
+            <text x="25" y="12" textAnchor="middle" fill="#89948c" fontSize="6.5">50Y</text>
           </g>
         </g>
       </svg>
